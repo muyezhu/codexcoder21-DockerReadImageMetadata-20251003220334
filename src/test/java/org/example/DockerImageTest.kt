@@ -82,7 +82,7 @@ class DockerImageTest {
 
     @Test
     fun testGetManifest() {
-        val editor = DockerImage(TEST_TARBALL_PATH)
+        val editor = DockerImage(File(TEST_TARBALL_PATH))
         val manifest = editor.getManifest()
         assertNotNull(manifest)
         assertTrue(manifest!!.isArray)
@@ -92,7 +92,7 @@ class DockerImageTest {
 
     @Test
     fun testGetConfig() {
-        val editor = DockerImage(TEST_TARBALL_PATH)
+        val editor = DockerImage(File(TEST_TARBALL_PATH))
         val config = editor.getConfig()
         assertNotNull(config)
         assertEquals("amd64", config!!["architecture"].asText())
@@ -101,7 +101,7 @@ class DockerImageTest {
 
     @Test
     fun testGetTags() {
-        val editor = DockerImage(TEST_TARBALL_PATH)
+        val editor = DockerImage(File(TEST_TARBALL_PATH))
         val tags = editor.getTags()
         assertEquals(2, tags.size)
         assertTrue(tags.contains("test/image:latest"))
@@ -110,7 +110,7 @@ class DockerImageTest {
 
     @Test
     fun testGetLayers() {
-        val editor = DockerImage(TEST_TARBALL_PATH)
+        val editor = DockerImage(File(TEST_TARBALL_PATH))
         val layers = editor.getLayers()
         assertEquals(2, layers.size)
         assertTrue(layers.contains("layer1.tar"))
@@ -119,12 +119,12 @@ class DockerImageTest {
 
     @Test
     fun testSetTags() {
-        val editor = DockerImage(TEST_TARBALL_PATH)
+        val editor = DockerImage(File(TEST_TARBALL_PATH))
         val newTags = listOf("new/image:2.0", "new/image:beta")
         editor.setTags(newTags)
 
         // Re-read the tarball to verify changes
-        val updatedEditor = DockerImage(TEST_TARBALL_PATH)
+        val updatedEditor = DockerImage(File(TEST_TARBALL_PATH))
         val updatedTags = updatedEditor.getTags()
         assertEquals(2, updatedTags.size)
         assertTrue(updatedTags.contains("new/image:2.0"))
@@ -157,7 +157,7 @@ class DockerImageTest {
 
         createDummyTarball(TEST_TARBALL_PATH_NEW, manifestContent, configContent, layerContent)
 
-        val editor = DockerImage(TEST_TARBALL_PATH_NEW)
+        val editor = DockerImage(File(TEST_TARBALL_PATH_NEW))
         val tags = editor.getTags()
 
         assertEquals(1, tags.size)
