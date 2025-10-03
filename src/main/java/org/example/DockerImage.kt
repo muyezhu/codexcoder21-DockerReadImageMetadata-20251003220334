@@ -6,13 +6,23 @@ import com.fasterxml.jackson.module.kotlin.KotlinModule
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
-import java.io.FileInputStream
-import java.io.FileOutputStream
+import okio.FileSystem
+import okio.Path
+import okio.Path.Companion.toPath
+import okio.buffer
 import java.io.File
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
-class DockerImage(private val tarballPath: String) {
+/**
+ * Top-level function to create a DockerImage from a Java File.
+ * This provides compatibility with existing Java code that uses File objects.
+ */
+fun DockerImage(file: File): DockerImage {
+    return DockerImage(FileSystem.SYSTEM, file.absolutePath.toPath())
+}
+
+class DockerImage(private val fileSystem: FileSystem, private val tarballPath: Path) {
     val objectMapper = ObjectMapper().registerModule(KotlinModule.Builder().build())
     private var manifestNode: JsonNode? = null
     private var configNode: JsonNode? = null
@@ -23,12 +33,11 @@ class DockerImage(private val tarballPath: String) {
     }
 
     private fun readMetadata() {
-        val tarFile = File(tarballPath)
-        if (!tarFile.exists()) {
+        if (!fileSystem.exists(tarballPath)) {
             throw IllegalArgumentException("Tarball not found at $tarballPath")
         }
 
-        TarArchiveInputStream(FileInputStream(tarFile)).use { tarInput ->
+        TarArchiveInputStream(fileSystem.source(tarballPath).buffer().inputStream()).use { tarInput ->
             var entry = tarInput.nextEntry
             while (entry != null) {
                 if (!entry.isDirectory) {
@@ -110,10 +119,9 @@ class DockerImage(private val tarballPath: String) {
                 fileContents["manifest.json"] = updatedManifestContent
 
                 // Create a temporary file for the new tarball
-                val tempTarballFile = File.createTempFile("docker-image-temp", ".tar")
-                tempTarballFile.deleteOnExit()
+                val tempTarballPath = (System.getProperty("java.io.tmpdir") + "/docker-image-temp-" + System.currentTimeMillis() + ".tar").toPath()
 
-                TarArchiveOutputStream(FileOutputStream(tempTarballFile)).use { tarOutput ->
+                TarArchiveOutputStream(fileSystem.sink(tempTarballPath).buffer().outputStream()).use { tarOutput ->
                     for ((name, content) in fileContents) {
                         val entry = TarArchiveEntry(name)
                         entry.size = content.size.toLong()
@@ -123,7 +131,7 @@ class DockerImage(private val tarballPath: String) {
                     }
                 }
                 // Replace the original tarball with the new one
-                tempTarballFile.copyTo(File(tarballPath), overwrite = true)
+                fileSystem.atomicMove(tempTarballPath, tarballPath)
             } else {
                 throw IllegalStateException("Invalid manifest.json format.")
             }
